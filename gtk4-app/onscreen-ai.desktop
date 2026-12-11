@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Onscreen AI
+Comment=Ask AI about errors anywhere on your screen
+Exec=onscreen-ai --toggle
+Terminal=false
+Categories=Utility;Development;
+Keywords=ai;error;debug;assistant;screenshot;
+StartupNotify=false
