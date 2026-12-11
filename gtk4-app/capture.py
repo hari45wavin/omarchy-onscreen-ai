@@ -107,3 +107,131 @@ def copy_to_clipboard(text: str) -> bool:
         return proc.returncode == 0
     except Exception:
         return False
+
+
+def run_ocr(image_path: str) -> str:
+    """Extract text from a PNG screenshot using Tesseract OCR."""
+    if not image_path or not Path(image_path).is_file():
+        return ""
+    if not shutil.which("tesseract"):
+        return ""
+    try:
+        proc = subprocess.run(
+            [
+                "tesseract",
+                image_path,
+                "stdout",
+                "--oem",
+                "1",
+                "--psm",
+                "6",
+                "-l",
+                os.environ.get("OMARCHY_OCR_LANGS", "eng"),
+                "--dpi",
+                "300",
+                "-c",
+                "preserve_interword_spaces=1",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def capture_region(win_info: dict[str, str] | None = None) -> CaptureResult:
+    """Freeze screen briefly, let the user select a region with slurp, capture and OCR it."""
+    if not shutil.which("slurp") or not shutil.which("grim"):
+        return CaptureResult(source="region", error="Missing slurp or grim for screen capture.")
+
+    win_info = win_info if win_info is not None else get_active_window_info()
+    freezer = None
+    try:
+        if shutil.which("hyprpicker"):
+            freezer = subprocess.Popen(
+                ["hyprpicker", "-r", "-z"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            time.sleep(0.12)
+
+        sel = subprocess.run(
+            ["slurp"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        geometry = sel.stdout.strip()
+        if sel.returncode != 0 or not geometry:
+            return CaptureResult(source="region", cancelled=True)
+
+        out_path = _new_capture_path()
+        grim_proc = subprocess.run(
+            ["grim", "-g", geometry, str(out_path)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if grim_proc.returncode != 0 or not out_path.is_file():
+            return CaptureResult(
+                source="region",
+                error=grim_proc.stderr.strip() or "Failed to capture region with grim.",
+            )
+    finally:
+        if freezer is not None:
+            try:
+                freezer.terminate()
+                freezer.wait(timeout=1)
+            except Exception:
+                try:
+                    freezer.kill()
+                except Exception:
+                    pass
+
+    ocr = run_ocr(str(out_path))
+    return CaptureResult(
+        source="region",
+        image_path=str(out_path),
+        text=ocr,
+        window_summary=format_window_summary(win_info),
+    )
+
+
+def capture_window(win_info: dict[str, str] | None = None) -> CaptureResult:
+    """Capture the active Hyprland window geometry and run OCR."""
+    if not shutil.which("grim"):
+        return CaptureResult(source="window", error="Missing grim for window capture.")
+
+    win_info = win_info if win_info is not None else get_active_window_info()
+    geometry = win_info.get("geometry", "")
+    if not geometry:
+        return CaptureResult(source="window", error="No active window geometry found.")
+
+    out_path = _new_capture_path()
+    grim_proc = subprocess.run(
+        ["grim", "-g", geometry, str(out_path)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    if grim_proc.returncode != 0 or not out_path.is_file():
+        return CaptureResult(
+            source="window",
+            error=grim_proc.stderr.strip() or "Failed to capture active window.",
+        )
+
+    ocr = run_ocr(str(out_path))
+    return CaptureResult(
+        source="window",
+        image_path=str(out_path),
+        text=ocr,
+        window_summary=format_window_summary(win_info),
+    )
