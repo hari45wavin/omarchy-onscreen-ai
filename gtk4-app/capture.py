@@ -235,3 +235,70 @@ def capture_window(win_info: dict[str, str] | None = None) -> CaptureResult:
         text=ocr,
         window_summary=format_window_summary(win_info),
     )
+
+
+def capture_clipboard() -> CaptureResult:
+    """Read copied text or image from the Wayland clipboard."""
+    if not shutil.which("wl-paste"):
+        return CaptureResult(source="clipboard", error="Missing wl-paste.")
+
+    types_proc = subprocess.run(
+        ["wl-paste", "--list-types"],
+        capture_output=True,
+        text=True,
+        timeout=2,
+        check=False,
+    )
+    types = [line.strip() for line in types_proc.stdout.splitlines() if line.strip()]
+
+    for mime in ("image/png", "image/jpeg", "image/webp"):
+        if mime in types:
+            out_path = _new_capture_path()
+            img_proc = subprocess.run(
+                ["wl-paste", "--type", mime],
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+            if img_proc.returncode == 0 and img_proc.stdout:
+                out_path.write_bytes(img_proc.stdout)
+                ocr = run_ocr(str(out_path))
+                return CaptureResult(source="clipboard", image_path=str(out_path), text=ocr)
+
+    txt_proc = subprocess.run(
+        ["wl-paste", "--no-newline"],
+        capture_output=True,
+        text=True,
+        timeout=2,
+        check=False,
+    )
+    text = txt_proc.stdout.strip()
+    if not text:
+        return CaptureResult(source="clipboard", error="Clipboard is empty.")
+    return CaptureResult(source="clipboard", text=text)
+
+
+def capture_recent_logs() -> CaptureResult:
+    """Grab recent high-priority user/system journal error lines."""
+    if not shutil.which("journalctl"):
+        return CaptureResult(source="journal", error="journalctl not found.")
+    proc = subprocess.run(
+        ["journalctl", "--user", "-p", "err..emerg", "-n", "35", "--no-pager", "-o", "short-iso"],
+        capture_output=True,
+        text=True,
+        timeout=4,
+        check=False,
+    )
+    lines = proc.stdout.strip()
+    if not lines or lines == "-- No entries --":
+        proc = subprocess.run(
+            ["journalctl", "-p", "err..emerg", "-n", "35", "--no-pager", "-o", "short-iso"],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        lines = proc.stdout.strip()
+    if not lines or lines == "-- No entries --":
+        return CaptureResult(source="journal", error="No recent error entries in journalctl.")
+    return CaptureResult(source="journal", text=lines)
