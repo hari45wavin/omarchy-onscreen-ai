@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "hariom_joshi.onscreen-ai",
+  "name": "Onscreen AI",
+  "version": "1.0.0",
+  "author": "hariom_joshi",
+  "description": "Fast onscreen AI overlay for diagnosing errors from screen, window, or clipboard",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overlay.qml"
+  }
+}

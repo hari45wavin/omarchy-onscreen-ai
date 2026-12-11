@@ -1,0 +1,21 @@
+{
+  "title": "Onscreen AI",
+  "placeholder": "Ask about an error…",
+  "btn.screen": "Screen",
+  "btn.paste": "Paste",
+  "btn.ask": "Ask",
+  "btn.stop": "Stop",
+  "btn.copy": "Copy",
+  "btn.copyCode": "Copy code",
+  "btn.copied": "Copied",
+  "btn.clear": "Clear",
+  "hint.shortcuts": "Enter ask · Ctrl+S screen · Ctrl+Shift+V paste · Esc close",
+  "status.thinking": "Thinking…",
+  "status.analyzing": "Analyzing screen…",
+  "context.screen": "Screen",
+  "context.clipboard": "Clipboard",
+  "context.lines": {
+    "one": "%1 line",
+    "other": "%1 lines"
+  }
+}
